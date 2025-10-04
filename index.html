@@ -1,0 +1,1589 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mate Puzzle Chess</title>
+    <!-- Inter fontunu Google Fonts üzerinden yükle -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome (Satranç tahtası ikonları için) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Özel stil dosyamızı bağlayalım -->
+    <style>
+        /* Genel Stil Sıfırlamaları ve Font */
+        :root {
+            --color-primary: #5A7BB0; /* Mavi/Gri Ton */
+            --color-secondary: #FFD166; /* Sarı Ton */
+            --color-background: #F4F7FC; /* Açık Gri/Mavi Arka Plan */
+            --color-board-light: #EFECC7;
+            --color-board-dark: #7C9A68;
+            --color-text: #2c3e50;
+            --shadow-main: 0 6px 15px rgba(0, 0, 0, 0.15);
+            --shadow-button: 0 4px 8px rgba(0, 0, 0, 0.1);
+            --radius-large: 16px;
+            --radius-small: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            /* touch-action: pan-y; Sadece sürüklenen parçada ayarlayacağız */
+        }
+
+        body, html {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background);
+            color: var(--color-text);
+            height: 100%;
+            width: 100%;
+            overflow: hidden; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Ekran Yönetimi */
+        .screen-container {
+            width: 100%;
+            max-width: 450px; 
+            height: 100%;
+            max-height: 850px; 
+            box-shadow: var(--shadow-main);
+            background-color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            transition: transform 0.4s ease-in-out;
+            transform: translateX(100%);
+            overflow-y: hidden; 
+        }
+
+        /* Sadece menü ekranlarında içerik kaydırması gerekirse izin ver */
+        #main-menu, #settings-screen {
+            overflow-y: auto;
+        }
+
+        /* KRİTİK: Seviye seçim ekranına kaydırma özelliği ekleyelim */
+        #level-selection {
+            overflow-y: auto; 
+            justify-content: flex-start; /* İçeriği yukarı hizala */
+        }
+
+        .screen.active {
+            transform: translateX(0);
+        }
+
+        /* Başlıklar */
+        .title-text {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--color-primary);
+            margin-bottom: 30px;
+            margin-top: 50px;
+            text-align: center;
+        }
+
+        /* Buton Stilleri */
+        .main-button, .control-button {
+            width: 100%;
+            max-width: 300px;
+            padding: 15px 20px;
+            margin: 10px 0;
+            border: none;
+            border-radius: var(--radius-large);
+            background-color: var(--color-primary);
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: var(--shadow-button);
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            text-decoration: none;
+            text-align: center;
+        }
+
+        .main-button:hover, .control-button:hover {
+            background-color: #496999;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .main-button:active, .control-button:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .small-button {
+            padding: 10px 20px;
+            margin-top: 20px;
+            border: none;
+            border-radius: var(--radius-small);
+            background-color: #ddd;
+            color: var(--color-text);
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .back-button {
+            align-self: flex-start;
+            margin-top: auto; 
+            margin-bottom: 20px;
+            /* Level Selection'da en alta hizalamak için flex: 0 0 auto */
+            flex: 0 0 auto; 
+        }
+        
+        /* --- Level Selection Özel Stilleri (YENİ) --- */
+        .level-list-grid {
+            display: grid;
+            /* Mobil uyumlu: 80px minimum genişlikte ızgara sütunları */
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); 
+            gap: 15px;
+            width: 100%;
+            max-width: 400px;
+            margin-bottom: 30px;
+            padding: 10px 0;
+        }
+
+        .level-button {
+            aspect-ratio: 1 / 1; /* Kare butonlar */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: 800;
+            border: 3px solid var(--color-primary);
+            border-radius: var(--radius-large);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s, background-color 0.2s;
+            box-shadow: var(--shadow-button);
+            padding: 5px;
+        }
+
+        .level-button.unlocked {
+            background-color: var(--color-secondary); /* Sarı */
+            color: var(--color-text);
+            border-color: var(--color-primary);
+        }
+
+        .level-button.unlocked:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.3);
+            background-color: #f7e099;
+        }
+
+        .level-button.locked {
+            background-color: #f0f0f0;
+            color: #999;
+            cursor: not-allowed;
+            opacity: 0.7;
+            border-style: dashed;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .level-button.locked .level-icon {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+        
+        .level-button .level-number {
+            font-size: 1.6rem;
+            line-height: 1;
+        }
+
+        /* Oyun Ekranı - Üst ve Alt Çubuklar */
+        #game-screen {
+            justify-content: space-between; 
+            padding: 0;
+            height: 100%; 
+        }
+
+        .top-bar, .bottom-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            background-color: white;
+            z-index: 10;
+            flex-shrink: 0; 
+        }
+
+        .top-bar {
+            border-bottom-left-radius: var(--radius-large);
+            border-bottom-right-radius: var(--radius-large);
+        }
+
+        .bottom-bar {
+            border-top-left-radius: var(--radius-large);
+            border-top-right-radius: var(--radius-large);
+        }
+
+        .move-counter-box {
+            background-color: var(--color-primary);
+            color: white;
+            padding: 8px 12px;
+            border-radius: var(--radius-small);
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            gap: 5px;
+        }
+
+        .icon-button {
+            background: none;
+            border: none;
+            color: var(--color-primary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .control-button {
+            max-width: 48%;
+            padding: 12px 10px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .control-button.disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+            opacity: 0.7;
+        }
+
+        .hint-button {
+            background-color: #e74c3c; 
+        }
+
+        .hint-button:hover:not(.disabled) {
+            background-color: #c0392b;
+        }
+
+        /* Satranç Tahtası Stilleri */
+        #board-container {
+            flex-grow: 1; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%; 
+            padding: 10px; 
+            overflow: hidden; 
+            align-self: center;
+        }
+
+        .chessboard {
+            display: grid;
+            box-shadow: var(--shadow-main);
+            border-radius: var(--radius-large);
+            overflow: hidden;
+            
+            max-width: 100%;
+            max-height: 100%;
+            width: auto; 
+            height: auto;
+        }
+        
+        /* Satranç Kareleri Düzeltmesi */
+        .square {
+            aspect-ratio: 1 / 1; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            position: relative;
+            font-weight: bold;
+            font-size: 0.7rem; 
+        }
+
+        .light-square { background-color: var(--color-board-light); }
+        .dark-square { background-color: var(--color-board-dark); }
+
+        /* Taş Stilleri */
+        .piece {
+            font-size: clamp(28px, 8vw, 50px); 
+            cursor: grab;
+            z-index: 5;
+            transition: transform 0.1s ease-out;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.3)); 
+            
+            /* KRİTİK: Mobil için sürükleme önleyici */
+            touch-action: none;
+        }
+
+        .piece.white { color: white; cursor: default; }
+        .piece.black { color: black; }
+
+        /* Sürüklenen Taş Stili (YÜKSEK Z-INDEX) */
+        .dragging-piece {
+            position: absolute;
+            z-index: 10000; /* Çok yüksek Z-index, her zaman en üstte kalmasını sağlar */
+            opacity: 0.95;
+            cursor: grabbing !important;
+            pointer-events: none; 
+            transition: none; 
+            /* Görünürlük için font ve rengi koruyalım */
+            color: inherit; 
+            line-height: 1; 
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.5); /* Hafif gölge ekleyerek daha belirgin yapalım */
+        }
+        
+        .square.selected { background-color: rgba(0, 255, 0, 0.4); }
+
+        .square.highlight {
+            background-color: rgba(255, 255, 0, 0.4); 
+            cursor: pointer;
+        }
+
+        .square.highlight::after {
+            content: '';
+            display: block;
+            width: 30%;
+            height: 30%;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .square.attacked-king { background-color: rgba(255, 0, 0, 0.5); }
+
+        /* Koordinat Etiketleri (A1, B2 vb.) */
+        .coord-label {
+            position: absolute;
+            bottom: 1px;
+            right: 3px;
+            color: rgba(0, 0, 0, 0.2);
+            font-size: 0.6rem;
+            z-index: 1;
+        }
+
+        /* Modal Stilleri (Öncekiyle Aynı) */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal.visible {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: var(--radius-large);
+            box-shadow: var(--shadow-main);
+            width: 90%;
+            max-width: 350px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .modal-content h2 {
+            color: var(--color-primary);
+            margin-bottom: 10px;
+        }
+
+        .modal-content .main-button {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ana Konteyner -->
+    <div id="app-container" class="screen-container">
+
+        <!-- 1. Ana Ekran -->
+        <div id="main-menu" class="screen active">
+            <h1 class="title-text" data-tr="MainTitle">Satranç Bulmacası</h1>
+            <button class="main-button" id="play-button" data-tr="Play">Oyna</button>
+            <button class="main-button" id="settings-button" data-tr="Settings">Ayarlar</button>
+        </div>
+
+        <!-- 2. Seviye Seçim Ekranı -->
+        <div id="level-selection" class="screen">
+            <h1 class="title-text" data-tr="LevelSelectTitle">Seviye Seçimi</h1>
+            <div id="level-list" class="level-list-grid">
+                <!-- Seviye butonları JS ile buraya eklenecek -->
+            </div>
+            <button class="small-button back-button" data-target="main-menu" data-tr="Back">Geri</button>
+        </div>
+
+        <!-- 3. Ayarlar Ekranı -->
+        <div id="settings-screen" class="screen">
+            <h1 class="title-text" data-tr="SettingsTitle">Ayarlar</h1>
+
+            <div class="setting-item">
+                <span data-tr="Sound">Ses</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="sound-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-item">
+                <span data-tr="Language">Dil</span>
+                <select id="language-selector" class="select-dropdown">
+                    <option value="tr">Türkçe</option>
+                    <option value="en">English</option>
+                    <option value="hi">हिन्दी</option>
+                </select>
+            </div>
+
+            <a href="mailto:support@example.com" class="main-button" data-tr="ContactUs">Bize Ulaşın</a>
+
+            <button class="small-button back-button" data-target="main-menu" data-tr="Back">Geri</button>
+        </div>
+
+        <!-- 4. Oyun Ekranı -->
+        <div id="game-screen" class="screen">
+            <div class="top-bar">
+                <div class="move-counter-box">
+                    <span data-tr="MovesRemaining">Kalan Hamle:</span>
+                    <span id="moves-remaining-value">5</span>
+                </div>
+                <button class="icon-button" id="game-menu-button">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+
+            <!-- Satranç Tahtası ve Taşlar -->
+            <div id="board-container">
+                <div id="chessboard" class="chessboard">
+                    <!-- Tahta kareleri ve taşlar JS ile buraya eklenecek -->
+                </div>
+            </div>
+
+            <!-- Alt Kontrol Çubuğu -->
+            <div class="bottom-bar">
+                <button class="control-button" id="undo-button" data-tr="Undo">
+                    <i class="fas fa-undo"></i> Geri Al
+                </button>
+                <button class="control-button hint-button" id="hint-button" data-tr="Hint">
+                    <i class="fas fa-lightbulb"></i> İpucu (Reklam)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modallar ve Mesaj Kutuları -->
+
+    <!-- Oyun Menüsü Modalı -->
+    <div id="game-menu-modal" class="modal">
+        <div class="modal-content">
+            <h2 data-tr="GameMenu">Oyun Menüsü</h2>
+            <button class="main-button" id="resume-button" data-tr="Resume">Devam Et</button>
+            <button class="main-button" id="return-to-levels-button" data-tr="ReturnToLevels">Seviye Seçimine Dön</button>
+        </div>
+    </div>
+
+    <!-- Kazandınız/Kaybettiniz Mesaj Kutusu -->
+    <div id="game-result-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="result-title"></h2>
+            <p id="result-message"></p>
+            <button class="main-button" id="next-level-button" data-tr="NextLevel">Sonraki Seviye</button>
+            <button class="main-button" id="retry-button" data-tr="Retry">Tekrar Dene</button>
+        </div>
+    </div>
+
+    <!-- JavaScript dosyamızı bağlayalım -->
+    <script>
+        // --- I18N (Dil Yönetimi) ---
+        const translations = {
+            tr: {
+                MainTitle: "Satranç Bulmacası",
+                Play: "Oyna",
+                Settings: "Ayarlar",
+                LevelSelectTitle: "Seviye Seçimi",
+                Back: "Geri",
+                Sound: "Ses",
+                Language: "Dil",
+                ContactUs: "Bize Ulaşın",
+                SettingsTitle: "Ayarlar",
+                MovesRemaining: "Kalan Hamle:",
+                Undo: "Geri Al",
+                Hint: "İpucu (Reklam)",
+                GameMenu: "Oyun Menüsü",
+                Resume: "Devam Et",
+                ReturnToLevels: "Seviye Seçimine Dön",
+                Level: "Seviye",
+                Locked: "Kilitli",
+                CheckmateWin: "Mat Ettiniz! Tebrikler!",
+                CheckmateLoss: "Mat Ettiniz, Ama Hamle Sayısını Geçtiniz!",
+                OutOfMoves: "Hamleleriniz Bitti. Mat Edemediniz!",
+                NextLevel: "Sonraki Seviye",
+                Retry: "Tekrar Dene",
+                HintApplied: "İpucu Uygulandı! Doğru Hamle Yapıldı."
+            },
+            en: {
+                MainTitle: "Chess Puzzle",
+                Play: "Play",
+                Settings: "Settings",
+                LevelSelectTitle: "Level Selection",
+                Back: "Back",
+                Sound: "Sound",
+                Language: "Language",
+                ContactUs: "Contact Us",
+                SettingsTitle: "Settings",
+                MovesRemaining: "Moves Remaining:",
+                Undo: "Undo",
+                Hint: "Hint (Ad)",
+                GameMenu: "Game Menu",
+                Resume: "Resume",
+                ReturnToLevels: "Return to Levels",
+                Level: "Level",
+                Locked: "Locked",
+                CheckmateWin: "Checkmate! Congratulations!",
+                CheckmateLoss: "Checkmate, but you exceeded the move limit!",
+                OutOfMoves: "You ran out of moves. Try again!",
+                NextLevel: "Next Level",
+                Retry: "Retry",
+                HintApplied: "Hint Applied! The correct move has been made."
+            },
+            hi: {
+                MainTitle: "शतरंज पहेली",
+                Play: "खेलें",
+                Settings: "सेटिंग्स",
+                LevelSelectTitle: "स्तर चयन",
+                Back: "पीछे",
+                Sound: "ध्वनि",
+                Language: "भाषा",
+                ContactUs: "हमसे संपर्क करें",
+                SettingsTitle: "सेटिंग्स",
+                MovesRemaining: "बची चालें:",
+                Undo: "वापस लें",
+                Hint: "संकेत (विज्ञापन)",
+                GameMenu: "गेम मेनू",
+                Resume: "जारी रखें",
+                ReturnToLevels: "स्तर चयन पर लौटें",
+                Level: "स्तर",
+                Locked: "बंद",
+                CheckmateWin: "चेकमेट! बधाई हो!",
+                CheckmateLoss: "चेकमेट, लेकिन आपने चाल की सीमा पार कर दी!",
+                OutOfMoves: "आपकी चालें खत्म हो गईं। पुनः प्रयास करें!",
+                NextLevel: "अगला स्तर",
+                Retry: "पुनः प्रयास करें",
+                HintApplied: "संकेत लागू! सही चाल चली गई है।"
+            }
+        };
+
+        let currentLanguage = 'tr';
+        let userSettings = {
+            sound: true,
+            language: 'tr',
+            unlockedLevels: 1 
+        };
+
+        const elements = {}; // Elementler, tüm DOM yüklendikten sonra doldurulacak
+
+        // --- Drag-and-Drop Durumu ---
+        let dragState = {
+            isDragging: false,
+            draggedPieceElement: null,
+            startCoord: null,
+            offsetX: 0,
+            offsetY: 0
+        };
+
+        // --- Element Seçici ve Yükleyici ---
+        function initializeElements() {
+             elements.appContainer = document.getElementById('app-container');
+             elements.mainMenu = document.getElementById('main-menu');
+             elements.levelSelection = document.getElementById('level-selection');
+             elements.settingsScreen = document.getElementById('settings-screen');
+             elements.gameScreen = document.getElementById('game-screen');
+             elements.levelList = document.getElementById('level-list');
+             elements.soundToggle = document.getElementById('sound-toggle');
+             elements.languageSelector = document.getElementById('language-selector');
+             elements.chessboard = document.getElementById('chessboard');
+             elements.boardContainer = document.getElementById('board-container');
+             elements.movesRemainingValue = document.getElementById('moves-remaining-value');
+             elements.undoButton = document.getElementById('undo-button');
+             elements.hintButton = document.getElementById('hint-button');
+             elements.gameMenuButton = document.getElementById('game-menu-button'); 
+             
+             // Modal elementlerini de burada seçelim
+             elements.gameMenuModal = document.getElementById('game-menu-modal');
+             elements.gameResultModal = document.getElementById('game-result-modal');
+             elements.resultTitle = document.getElementById('result-title');
+             elements.resultMessage = document.getElementById('result-message');
+             elements.nextLevelButton = document.getElementById('next-level-button');
+             elements.retryButton = document.getElementById('retry-button');
+        }
+
+        // --- Çeviri ve Ayarlar Yükleme/Kaydetme (Değişmedi) ---
+        function translateUI() {
+            const langData = translations[currentLanguage];
+            document.querySelectorAll('[data-tr]').forEach(el => {
+                const key = el.getAttribute('data-tr');
+                if (langData[key]) {
+                    if (el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'SPAN') {
+                        const icon = el.querySelector('i');
+                        el.textContent = langData[key];
+                        if (icon) el.prepend(icon);
+                    } else {
+                        el.textContent = langData[key];
+                    }
+                }
+            });
+            const hintText = langData['Hint'] || translations['tr']['Hint'];
+            // Hata olasılığına karşı kontrol ekle
+            if (elements.hintButton) {
+                elements.hintButton.innerHTML = `<i class="fas fa-lightbulb"></i> ${hintText}`;
+            }
+        }
+
+        function playSound(type) {
+            if (!userSettings.sound) return;
+            // Ses oynatma kodunun yer tutucusu (Tone.js veya Audio API gerektirir)
+        }
+
+        function loadSettings() {
+            try {
+                const storedSettings = localStorage.getItem('chessPuzzleSettings');
+                if (storedSettings) {
+                    const loadedSettings = JSON.parse(storedSettings);
+                    userSettings.sound = loadedSettings.sound !== undefined ? loadedSettings.sound : true;
+                    userSettings.language = loadedSettings.language || 'tr';
+                }
+            } catch (e) { console.error("Ayarlar yüklenirken hata:", e); }
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem('chessPuzzleSettings', JSON.stringify({
+                    sound: userSettings.sound,
+                    language: userSettings.language
+                }));
+            } catch (e) { console.error("Ayarlar kaydedilirken hata:", e); }
+        }
+
+        function loadProgress() {
+            try {
+                const storedProgress = localStorage.getItem('chessPuzzleProgress');
+                if (storedProgress) {
+                    const loadedProgress = JSON.parse(storedProgress);
+                    userSettings.unlockedLevels = loadedProgress.unlockedLevels > 0 ? loadedProgress.unlockedLevels : 1;
+                } else {
+                    userSettings.unlockedLevels = 1;
+                }
+            } catch (e) {
+                console.error("İlerleme yüklenirken hata:", e);
+                userSettings.unlockedLevels = 1;
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('chessPuzzleProgress', JSON.stringify({
+                    unlockedLevels: userSettings.unlockedLevels
+                }));
+            } catch (e) { console.error("İlerleme kaydedilirken hata:", e); }
+        }
+
+        function applySettingsToUI() {
+            if (elements.soundToggle && elements.languageSelector) {
+                elements.soundToggle.checked = userSettings.sound;
+                elements.languageSelector.value = userSettings.language;
+                currentLanguage = userSettings.language;
+            }
+        }
+
+        function unlockNextLevel(completedLevelId) {
+            if (completedLevelId >= userSettings.unlockedLevels) {
+                userSettings.unlockedLevels = completedLevelId + 1;
+                saveProgress();
+            }
+        }
+
+
+        // --- Oyun Durumu ve Verileri (Değişmedi) ---
+        const PIECES = {
+            'k': { symbol: '♔', color: 'white', unicode: '&#9812;' }, // Beyaz Şah
+            'q': { symbol: '♛', color: 'black', unicode: '&#9819;' }, // Siyah Vezir
+            'r': { symbol: '♜', color: 'black', unicode: '&#9820;' }, // Siyah Kale
+            'b': { symbol: '♝', color: 'black', unicode: '&#9821;' }, // Siyah Fil
+            'n': { symbol: '♞', color: 'black', unicode: '&#9822;' }, // Siyah At
+            'p': { symbol: '♟', color: 'black', unicode: '&#9823;' }  // Siyah Piyon
+        };
+
+        const LEVELS = [
+            { id: 1, boardWidth: 3, boardHeight: 4, initialPieces: { 'B4': 'k', 'A1': 'r', 'C1': 'q' }, maxMoves: 2, solution: ['A1A4', 'C1B3'] },
+            { id: 2, boardWidth: 4, boardHeight: 4, initialPieces: { 'D4': 'k', 'A1': 'r', 'C3': 'n' }, maxMoves: 3, solution: ['C3B1', 'A1A4', 'B1C3'] },
+            { id: 3, boardWidth: 3, boardHeight: 3, initialPieces: { 'B3': 'k', 'A1': 'q', }, maxMoves: 1, solution: ['A1A3'] },
+            { id: 4, boardWidth: 1, boardHeight: 4, initialPieces: { 'A4': 'k', 'A1': 'q', }, maxMoves: 2, solution: ['A1A3', 'A3A4'] },
+            { id: 5, boardWidth: 4, boardHeight: 1, initialPieces: { 'D1': 'k', 'A1': 'r', }, maxMoves: 2, solution: ['A1B1', 'B1C1'] }
+        ];
+
+        let gameState = {
+            currentLevelId: null,
+            boardState: {}, 
+            currentMoves: 0,
+            maxMoves: 0,
+            history: [], 
+            selectedSquare: null,
+            boardCols: 0,
+            boardRows: 0,
+            isGameOver: false
+        };
+
+        // --- Yardımcı Satranç Fonksiyonları (Değişmedi) ---
+        function coordToIndex(coord) {
+            const col = coord.charCodeAt(0) - 'A'.charCodeAt(0);
+            const row = parseInt(coord.slice(1)) - 1;
+            return { col, row };
+        }
+
+        function indexToCoord(col, row) {
+            if (!isCoordValid(col, row)) return null; 
+            const colLetter = String.fromCharCode('A'.charCodeAt(0) + col);
+            const rowNumber = row + 1;
+            return `${colLetter}${rowNumber}`;
+        }
+
+        function isCoordValid(col, row) {
+            return col >= 0 && col < gameState.boardCols && row >= 0 && row < gameState.boardRows;
+        }
+
+        function getPieceColor(coord, state = gameState.boardState) {
+            const pieceCode = state[coord];
+            if (pieceCode) {
+                return PIECES[pieceCode.toLowerCase()].color;
+            }
+            return null;
+        }
+
+        function isPathBlocked(fromCol, fromRow, toCol, toRow, state = gameState.boardState) {
+            const dCol = toCol - fromCol;
+            const dRow = toRow - fromRow;
+            const stepCol = dCol === 0 ? 0 : dCol / Math.abs(dCol);
+            const stepRow = dRow === 0 ? 0 : dRow / Math.abs(dRow);
+
+            let currentCol = fromCol + stepCol;
+            let currentRow = fromRow + stepRow;
+
+            while (currentCol !== toCol || currentRow !== toRow) {
+                if (state[indexToCoord(currentCol, currentRow)]) {
+                    return true; 
+                }
+                currentCol += stepCol;
+                currentRow += stepRow;
+            }
+            return false;
+        }
+
+        function isValidMove(fromCoord, toCoord, state = gameState.boardState) {
+            if (fromCoord === toCoord) return false;
+
+            const pieceCode = state[fromCoord];
+            if (!pieceCode) return false;
+            const piece = pieceCode.toLowerCase();
+            const pieceColor = getPieceColor(fromCoord, state);
+            
+            if (pieceColor !== 'black') return false; 
+
+            const targetColor = getPieceColor(toCoord, state);
+
+            if (targetColor === pieceColor) return false;
+
+            const { col: fromCol, row: fromRow } = coordToIndex(fromCoord);
+            const { col: toCol, row: toRow } = coordToIndex(toCoord);
+            const dCol = toCol - fromCol;
+            const dRow = toRow - fromRow;
+
+            let isPieceMoveValid = false;
+            switch (piece) {
+                case 'q': 
+                case 'r': 
+                case 'b': 
+                    if (piece === 'q' && (dCol === 0 || dRow === 0 || Math.abs(dCol) === Math.abs(dRow))) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    } else if (piece === 'r' && (dCol === 0 || dRow === 0)) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    } else if (piece === 'b' && (Math.abs(dCol) === Math.abs(dRow))) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    }
+                    break;
+                case 'n': 
+                    if ((Math.abs(dCol) === 1 && Math.abs(dRow) === 2) || (Math.abs(dCol) === 2 && Math.abs(dRow) === 1)) {
+                        isPieceMoveValid = true; 
+                    }
+                    break;
+                case 'p': 
+                    if (dRow === -1 && dCol === 0 && !targetColor) { 
+                        isPieceMoveValid = true;
+                    } else if (dRow === -1 && Math.abs(dCol) === 1 && targetColor === 'white') { 
+                        isPieceMoveValid = true;
+                    }
+                    break;
+            }
+
+            if (!isPieceMoveValid) return false;
+            
+            return true;
+        }
+
+        function isValidMoveForAttackCheck(fromCoord, toCoord, state) {
+            const pieceCode = state[fromCoord];
+            if(!pieceCode) return false;
+            const piece = pieceCode.toLowerCase();
+            
+            if (fromCoord === toCoord) return false; 
+            
+            const { col: fromCol, row: fromRow } = coordToIndex(fromCoord);
+            const { col: toCol, row: toRow } = coordToIndex(toCoord);
+            const dCol = toCol - fromCol;
+            const dRow = toRow - fromRow;
+
+            let isPieceMoveValid = false;
+            switch (piece) {
+                case 'q':
+                case 'r':
+                case 'b':
+                    if (piece === 'q' && (dCol === 0 || dRow === 0 || Math.abs(dCol) === Math.abs(dRow))) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    } else if (piece === 'r' && (dCol === 0 || dRow === 0)) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    } else if (piece === 'b' && (Math.abs(dCol) === Math.abs(dRow))) {
+                        isPieceMoveValid = !isPathBlocked(fromCol, fromRow, toCol, toRow, state);
+                    }
+                    break;
+                case 'n':
+                    if ((Math.abs(dCol) === 1 && Math.abs(dRow) === 2) || (Math.abs(dCol) === 2 && Math.abs(dRow) === 1)) {
+                        isPieceMoveValid = true;
+                    }
+                    break;
+                case 'p': 
+                    if (dRow === -1 && Math.abs(dCol) === 1) { 
+                        isPieceMoveValid = true;
+                    }
+                    break;
+                case 'k': 
+                    if (Math.abs(dCol) <= 1 && Math.abs(dRow) <= 1) {
+                        isPieceMoveValid = true;
+                    }
+                    break;
+            }
+            return isPieceMoveValid;
+        }
+
+        function isSquareAttacked(coord, attackingColor, state = gameState.boardState) {
+            
+            for (const fromCoord in state) {
+                const pieceCode = state[fromCoord];
+                if (!pieceCode) continue;
+
+                const pieceColor = PIECES[pieceCode.toLowerCase()].color;
+                if (pieceColor === attackingColor) {
+                    if (isValidMoveForAttackCheck(fromCoord, coord, state)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function isSquareAttackedInState(coord, attackingColor, state) {
+            for (const fromCoord in state) {
+                const pieceCode = state[fromCoord];
+                if (!pieceCode) continue;
+
+                const pieceColor = PIECES[pieceCode.toLowerCase()].color;
+                if (pieceColor === attackingColor) {
+                    if (isValidMoveForAttackCheck(fromCoord, coord, state)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function getKingMoves(kingCoord, boardState, checkSafety = true) {
+            const moves = [];
+            const { col: kingCol, row: kingRow } = coordToIndex(kingCoord);
+
+            for (let dRow = -1; dRow <= 1; dRow++) {
+                for (let dCol = -1; dCol <= 1; dCol++) {
+                    if (dRow === 0 && dCol === 0) continue;
+
+                    const targetCol = kingCol + dCol;
+                    const targetRow = kingRow + dRow;
+
+                    const targetCoord = indexToCoord(targetCol, targetRow);
+                    if (!targetCoord) continue; 
+
+                    const targetPieceCode = boardState[targetCoord];
+                    const targetColor = targetPieceCode ? PIECES[targetPieceCode.toLowerCase()].color : null;
+                    
+                    if (targetColor === 'white') continue;
+
+                    const tempBoard = { ...boardState };
+                    delete tempBoard[kingCoord];
+                    tempBoard[targetCoord] = 'k';
+
+                    if (checkSafety && isSquareAttackedInState(targetCoord, 'black', tempBoard)) {
+                        continue;
+                    }
+                    
+                    moves.push({ from: kingCoord, to: targetCoord, isCapture: targetColor === 'black' });
+                }
+            }
+            return moves;
+        }
+
+        function checkGameStatus(state = gameState.boardState) {
+            const kingCoord = Object.keys(state).find(c => state[c] === 'k');
+            if (!kingCoord) return 'none'; 
+
+            const isKingInCheck = isSquareAttacked(kingCoord, 'black', state);
+            const possibleMoves = getKingMoves(kingCoord, state, true); 
+
+            if (isKingInCheck && possibleMoves.length === 0) return 'checkmate'; 
+            if (!isKingInCheck && possibleMoves.length === 0) return 'stalemate'; 
+            if (isKingInCheck) return 'check'; 
+            
+            return 'none'; 
+        }
+
+        function moveWhiteKing() {
+            const kingCoord = Object.keys(gameState.boardState).find(c => gameState.boardState[c] === 'k');
+            if (!kingCoord) return; 
+
+            const possibleMoves = getKingMoves(kingCoord, gameState.boardState, true);
+
+            let bestMove = null;
+
+            if (possibleMoves.length > 0) {
+                const captures = possibleMoves.filter(m => m.isCapture);
+                
+                if (captures.length > 0) {
+                    bestMove = captures[Math.floor(Math.random() * captures.length)];
+                } else {
+                    bestMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+                }
+                
+                const pieceCode = gameState.boardState[kingCoord];
+                delete gameState.boardState[kingCoord];
+                gameState.boardState[bestMove.to] = pieceCode;
+                
+                console.log(`White King moves from ${kingCoord} to ${bestMove.to}`);
+                playSound('move'); 
+
+                renderBoard();
+                updateUIForCurrentState();
+            } else {
+                console.log("White King has no safe moves to respond.");
+            }
+        }
+        
+        // --- Satranç Tahtası Çizimi ---
+
+        function renderBoard() {
+            const level = LEVELS.find(l => l.id === gameState.currentLevelId);
+            if (!level) return;
+
+            elements.chessboard.innerHTML = '';
+            
+            elements.chessboard.style.gridTemplateColumns = `repeat(${level.boardWidth}, 1fr)`;
+            elements.chessboard.style.gridTemplateRows = `repeat(${level.boardHeight}, 1fr)`;
+
+            elements.chessboard.style.aspectRatio = `${level.boardWidth} / ${level.boardHeight}`;
+
+            for (let row = level.boardHeight - 1; row >= 0; row--) {
+                for (let col = 0; col < level.boardWidth; col++) {
+                    const coord = indexToCoord(col, row);
+                    const isLight = (row + col) % 2 !== 0; 
+                    const square = document.createElement('div');
+                    square.className = `square ${isLight ? 'light-square' : 'dark-square'}`;
+                    square.dataset.coord = coord;
+
+                    square.addEventListener('click', handleSquareClick); 
+
+                    const label = document.createElement('span');
+                    label.className = 'coord-label';
+                    label.textContent = coord;
+                    square.appendChild(label);
+
+                    const pieceCode = gameState.boardState[coord];
+                    if (pieceCode) {
+                        const pieceData = PIECES[pieceCode.toLowerCase()];
+                        const pieceElement = document.createElement('span');
+                        pieceElement.className = `piece ${pieceData.color}`;
+                        pieceElement.innerHTML = pieceData.unicode;
+                        pieceElement.dataset.piece = pieceCode;
+                        
+                        // Sürükleme başladığında bu elementi gizleyeceğiz
+                        pieceElement.style.visibility = 'visible'; 
+
+                        if (pieceData.color === 'black') {
+                            addDragListeners(pieceElement, coord);
+                        }
+                        
+                        square.appendChild(pieceElement);
+                    }
+
+                    elements.chessboard.appendChild(square);
+                }
+            }
+            updateUIForCurrentState();
+        }
+
+        /** Hamle sayacını ve diğer UI durumlarını günceller. */
+        function updateUIForCurrentState() {
+            elements.movesRemainingValue.textContent = gameState.maxMoves - gameState.currentMoves;
+
+            const kingCoord = Object.keys(gameState.boardState).find(c => gameState.boardState[c] === 'k');
+            
+            document.querySelectorAll('.square').forEach(sq => sq.classList.remove('attacked-king', 'selected', 'highlight'));
+
+            if (kingCoord) {
+                const kingSquare = document.querySelector(`.square[data-coord="${kingCoord}"]`);
+                if (kingSquare && isSquareAttacked(kingCoord, 'black')) {
+                    kingSquare.classList.add('attacked-king');
+                }
+            }
+
+            // Null kontrolü eklendi
+            if (elements.undoButton) elements.undoButton.disabled = gameState.history.length === 0 || gameState.isGameOver;
+            if (elements.hintButton) elements.hintButton.disabled = gameState.isGameOver;
+
+            if (elements.hintButton) {
+                if (gameState.isGameOver) {
+                    elements.hintButton.classList.add('disabled');
+                } else {
+                    elements.hintButton.classList.remove('disabled');
+                }
+            }
+        }
+
+        // --- Drag-and-Drop (Sürükle-Bırak) Fonksiyonları ---
+
+        /** Mouse/Touch olaylarından koordinatları alır */
+        function getEventClientXY(e) {
+            if (e.touches && e.touches.length) {
+                return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        /** Parçaya sürükleme olay dinleyicilerini ekler */
+        function addDragListeners(pieceElement, coord) {
+            pieceElement.dataset.coord = coord;
+            pieceElement.addEventListener('mousedown', startDrag);
+            pieceElement.addEventListener('touchstart', startDrag, { passive: false }); // Pasif: false mobil engelleme için
+        }
+
+        /** Sürüklemeyi başlatır (Mouse Down / Touch Start) */
+        function startDrag(e) {
+            if (gameState.isGameOver || dragState.isDragging) return;
+
+            // Dokunmatik cihazlarda dikey kaydırmayı engelle
+            if (e.type === 'touchstart') {
+                e.preventDefault(); 
+            }
+
+            const originalPiece = e.target.closest('.piece');
+            if (!originalPiece) return;
+
+            dragState.startCoord = originalPiece.parentElement.dataset.coord;
+            
+            // Taşı seçilmiş gibi vurgula
+            gameState.selectedSquare = dragState.startCoord;
+            highlightValidMoves(dragState.startCoord);
+
+            // Sürüklenen parçanın kopyasını oluştur
+            const clone = originalPiece.cloneNode(true);
+            clone.classList.add('dragging-piece');
+            
+            // Konumu belirlemek için başlangıç koordinatlarını al
+            const rect = originalPiece.getBoundingClientRect();
+            const { x: clientX, y: clientY } = getEventClientXY(e);
+
+            // Mouse/parmağın taşın içindeki offset'ini hesapla
+            dragState.offsetX = clientX - rect.left;
+            dragState.offsetY = clientY - rect.top;
+
+            // Klonun boyutunu ve başlangıç pozisyonunu ayarla
+            clone.style.width = `${rect.width}px`;
+            clone.style.height = `${rect.height}px`;
+            clone.style.left = `${clientX - dragState.offsetX}px`;
+            clone.style.top = `${clientY - dragState.offsetY}px`;
+            clone.style.fontSize = getComputedStyle(originalPiece).fontSize; // Font boyutunu klona aktar
+
+            // Orijinal parçayı gizle (klon hazırlandıktan sonra)
+            originalPiece.style.visibility = 'hidden'; 
+
+            elements.appContainer.appendChild(clone);
+
+            dragState.draggedPieceElement = clone;
+            dragState.isDragging = true;
+            
+            // Global olay dinleyicilerini ekle
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('mouseup', endDrag);
+            document.addEventListener('touchmove', dragMove, { passive: false });
+            document.addEventListener('touchend', endDrag);
+        }
+
+        /** Sürükleme anında parçanın pozisyonunu günceller (Mouse Move / Touch Move) */
+        function dragMove(e) {
+            if (!dragState.isDragging) return;
+            if (e.type === 'touchmove') e.preventDefault(); // Mobil cihazlarda kaydırmayı engelle
+
+            const { x: clientX, y: clientY } = getEventClientXY(e);
+
+            // Yeni konumu hesapla
+            const newX = clientX - dragState.offsetX;
+            const newY = clientY - dragState.offsetY;
+
+            dragState.draggedPieceElement.style.left = `${newX}px`;
+            dragState.draggedPieceElement.style.top = `${newY}px`;
+        }
+
+        /** Sürüklemeyi bitirir ve hamleyi gerçekleştirir (Mouse Up / Touch End) */
+        function endDrag(e) {
+            if (!dragState.isDragging) return;
+
+            // Global olay dinleyicilerini kaldır
+            document.removeEventListener('mousemove', dragMove);
+            document.removeEventListener('mouseup', endDrag);
+            document.removeEventListener('touchmove', dragMove, { passive: false });
+            document.removeEventListener('touchend', endDrag);
+
+            const draggedElement = dragState.draggedPieceElement;
+            const startCoord = dragState.startCoord;
+            const originalSquare = document.querySelector(`.square[data-coord="${startCoord}"]`);
+            const originalPiece = originalSquare ? originalSquare.querySelector('.piece') : null;
+
+            // 1. Orijinal parçayı tekrar görünür yap
+            // KRİTİK DÜZELTME: Bu, hamle yapılmış olsa da olmasa da yapılmalıdır.
+            if (originalPiece) {
+                originalPiece.style.visibility = 'visible';
+            }
+
+            // 2. Sürüklenen kopyayı kaldır
+            if (draggedElement) {
+                draggedElement.remove();
+            }
+            
+            // 3. Bırakılan kareyi bul
+            let dropTargetElement = null;
+            if (e.changedTouches && e.changedTouches.length) {
+                const { x: clientX, y: clientY } = getEventClientXY(e);
+                dropTargetElement = document.elementFromPoint(clientX, clientY);
+            } else {
+                // Mouse Up
+                dropTargetElement = document.elementFromPoint(e.clientX, e.clientY);
+            }
+            
+            const dropSquare = dropTargetElement ? dropTargetElement.closest('.square') : null;
+            const endCoord = dropSquare ? dropSquare.dataset.coord : null;
+
+            // 4. Hamleyi işle
+            if (startCoord && endCoord && startCoord !== endCoord) {
+                processPlayerMove(startCoord, endCoord);
+            }
+
+            // Durumu sıfırla
+            dragState.isDragging = false;
+            dragState.draggedPieceElement = null;
+            dragState.startCoord = null;
+            gameState.selectedSquare = null;
+            
+            // Her durumda tahtadaki vurgulamaları temizle
+            document.querySelectorAll('.square').forEach(s => s.classList.remove('selected', 'highlight'));
+        }
+
+        // --- Oyun Akışı ve UI Etkileşimleri (Küçük Değişiklikler) ---
+
+        function makeMoveInternal(fromCoord, toCoord) {
+            const currentPiece = gameState.boardState[fromCoord];
+            
+            if (!isValidMove(fromCoord, toCoord)) {
+                playSound('click'); 
+                return false;
+            }
+
+            playSound('move');
+
+            gameState.history.push({
+                move: fromCoord + toCoord,
+                boardState: { ...gameState.boardState }
+            });
+
+            delete gameState.boardState[fromCoord];
+            gameState.boardState[toCoord] = currentPiece;
+            gameState.currentMoves++;
+
+            return true;
+        }
+
+        function processPlayerMove(fromCoord, toCoord) {
+            if (gameState.isGameOver) return;
+            
+            if (makeMoveInternal(fromCoord, toCoord)) { 
+                
+                renderBoard();
+                
+                let status = checkGameStatus();
+                if (status === 'checkmate') {
+                    checkEndGameCondition('checkmate'); 
+                    return;
+                }
+
+                if (gameState.currentMoves === gameState.maxMoves) {
+                    checkEndGameCondition('outofmoves');
+                    return;
+                }
+
+                moveWhiteKing(); 
+            }
+        }
+        
+        function handleSquareClick(event) {
+            if (gameState.isGameOver || dragState.isDragging) return;
+            
+            const targetSquare = event.currentTarget;
+            const coord = targetSquare.dataset.coord;
+            const pieceColor = getPieceColor(coord);
+            
+            if (gameState.selectedSquare) {
+                const fromCoord = gameState.selectedSquare;
+                
+                if (getPieceColor(fromCoord) === 'black' && isValidMove(fromCoord, coord)) {
+                    // Tıklama ile hamle yap
+                    processPlayerMove(fromCoord, coord);
+                    gameState.selectedSquare = null;
+                    document.querySelectorAll('.square').forEach(s => s.classList.remove('selected', 'highlight'));
+                    return;
+                } 
+                
+                if (pieceColor === 'black') {
+                    // Siyah taşa tekrar tıklandıysa, yeni taş seç
+                    gameState.selectedSquare = coord;
+                    highlightValidMoves(coord);
+                } else {
+                    // Başka bir kareye tıklandıysa (boş veya beyaz taş), seçimi iptal et
+                    gameState.selectedSquare = null;
+                    document.querySelectorAll('.square').forEach(s => s.classList.remove('selected', 'highlight'));
+                }
+
+            } else {
+                if (pieceColor === 'black') {
+                    // İlk kez siyah taşa tıklandıysa seç
+                    gameState.selectedSquare = coord;
+                    highlightValidMoves(coord);
+                }
+            }
+        }
+        
+        function highlightValidMoves(fromCoord) {
+            document.querySelectorAll('.square').forEach(s => s.classList.remove('selected', 'highlight'));
+            
+            const fromSquare = document.querySelector(`.square[data-coord="${fromCoord}"]`);
+            if (fromSquare) fromSquare.classList.add('selected');
+
+            for (let row = 0; row < gameState.boardRows; row++) {
+                for (let col = 0; col < gameState.boardCols; col++) {
+                    const toCoord = indexToCoord(col, row);
+                    if (isValidMove(fromCoord, toCoord)) {
+                        document.querySelector(`.square[data-coord="${toCoord}"]`).classList.add('highlight');
+                    }
+                }
+            }
+        }
+
+        // --- Oyun Başlatma/Bitirme ve UI Yönetimi (Değişmedi) ---
+
+        function startLevel(levelId) {
+            const level = LEVELS.find(l => l.id === levelId);
+            if (!level) return;
+
+            gameState.currentLevelId = levelId;
+            gameState.boardState = { ...level.initialPieces };
+            gameState.currentMoves = 0;
+            gameState.maxMoves = level.maxMoves;
+            gameState.history = [];
+            gameState.selectedSquare = null;
+            gameState.boardCols = level.boardWidth;
+            gameState.boardRows = level.boardHeight;
+            gameState.isGameOver = false; 
+
+            renderBoard();
+            updateUIForCurrentState();
+            // Hata Düzeltme: Modal gizleme işlemi için null kontrolü eklendi
+            if (elements.gameResultModal) {
+                hideModal(elements.gameResultModal); 
+            }
+            showScreen('game-screen');
+        }
+
+        function checkEndGameCondition(status) {
+            if (gameState.isGameOver) return;
+            
+            gameState.isGameOver = true;
+
+            if (status === 'checkmate') {
+                playSound('mate');
+
+                const titleKey = 'CheckmateWin';
+                unlockNextLevel(gameState.currentLevelId);
+                elements.resultTitle.textContent = translations[currentLanguage][titleKey];
+                elements.resultTitle.style.color = 'var(--color-primary)';
+                elements.nextLevelButton.style.display = 'block';
+                
+                elements.resultMessage.textContent = `${translations[currentLanguage]['Level']} ${gameState.currentLevelId} ${translations[currentLanguage]['MovesRemaining']}: ${gameState.maxMoves - gameState.currentMoves}`;
+                
+            } else if (status === 'outofmoves') {
+                elements.resultTitle.textContent = translations[currentLanguage]['OutOfMoves'];
+                elements.resultTitle.style.color = '#e74c3c'; 
+                elements.resultMessage.textContent = `${translations[currentLanguage]['Level']} ${gameState.currentLevelId} için ${gameState.maxMoves} hamle sınırı vardı.`;
+                
+                elements.nextLevelButton.style.display = 'none';
+            } else if (status === 'stalemate') {
+                elements.resultTitle.textContent = translations[currentLanguage]['OutOfMoves']; 
+                elements.resultTitle.style.color = '#e74c3c'; 
+                elements.resultMessage.textContent = `Bulmacayı çözemediniz. Beyaz Şah'ı mat etmeniz gerekiyordu.`;
+                elements.nextLevelButton.style.display = 'none';
+            }
+
+            elements.resultTitle.style.fontSize = '1.8rem';
+            elements.resultTitle.style.fontWeight = 'bold';
+            showModal(elements.gameResultModal);
+        }
+
+        function undoMove() {
+            if (gameState.history.length === 0 || gameState.isGameOver) return;
+
+            const lastState = gameState.history.pop();
+            if (!lastState) return;
+            
+            gameState.boardState = lastState.boardState;
+            gameState.currentMoves--;
+            
+            gameState.isGameOver = false;
+
+            renderBoard();
+            updateUIForCurrentState();
+            playSound('click');
+        }
+
+        function updateLevelSelectionUI() {
+            elements.levelList.innerHTML = '';
+            const unlockedLevels = userSettings.unlockedLevels;
+
+            LEVELS.forEach(level => {
+                const button = document.createElement('button');
+                button.className = 'level-button';
+                button.dataset.levelId = level.id;
+                
+                const isUnlocked = level.id <= unlockedLevels;
+                const levelText = translations[currentLanguage]['Level'];
+
+                if (isUnlocked) {
+                    button.classList.add('unlocked');
+                    button.innerHTML = `<span class="level-number">${level.id}</span>`;
+                    button.addEventListener('click', () => {
+                        playSound('click');
+                        startLevel(level.id);
+                    });
+                } else {
+                    button.classList.add('locked');
+                    button.innerHTML = `<i class="fas fa-lock level-icon"></i> ${translations[currentLanguage]['Locked']}`;
+                    button.title = `${levelText} ${level.id} ${translations[currentLanguage]['Locked']}`;
+                }
+
+                elements.levelList.appendChild(button);
+            });
+        }
+
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                if (screen.id === screenId) {
+                    screen.classList.add('active');
+                } else {
+                    screen.classList.remove('active');
+                }
+            });
+        }
+
+        function showModal(modalElement) { modalElement.classList.add('visible'); }
+        function hideModal(modalElement) { 
+            // classList'i okuma hatası almamak için kontrol eklendi
+            if (modalElement && modalElement.classList) {
+                 modalElement.classList.remove('visible'); 
+            }
+        }
+
+        async function handleHint() {
+            if (gameState.isGameOver || elements.hintButton.disabled) return;
+            
+            elements.hintButton.disabled = true;
+            elements.hintButton.innerHTML = "İpucu Uygulanıyor...";
+
+            applyHint();
+
+            elements.hintButton.disabled = gameState.isGameOver;
+            elements.hintButton.classList.remove('disabled');
+            if (gameState.isGameOver) elements.hintButton.classList.add('disabled');
+            elements.hintButton.innerHTML = `<i class="fas fa-lightbulb"></i> ${translations[currentLanguage]['Hint']}`;
+        }
+
+        function applyHint() {
+            const level = LEVELS.find(l => l.id === gameState.currentLevelId);
+            if (!level || !level.solution) {
+                console.warn("Çözüm verisi yok.");
+                return;
+            }
+
+            const solutionMove = level.solution[gameState.currentMoves];
+            
+            if (solutionMove) {
+                const fromCoord = solutionMove.substring(0, 2);
+                const toCoord = solutionMove.substring(2, 4);
+
+                processPlayerMove(fromCoord, toCoord);
+                console.log(translations[currentLanguage]['HintApplied']);
+            } else {
+                console.warn("Bu aşama için çözüm hamlesi bulunamadı.");
+            }
+        }
+
+        // --- Olay Dinleyicileri ---
+
+        function setupEventListeners() {
+            // Null kontrolü ile güvenli hale getirildi
+            if (document.getElementById('play-button')) {
+                document.getElementById('play-button').addEventListener('click', () => {
+                    playSound('click');
+                    showScreen('level-selection');
+                    updateLevelSelectionUI();
+                });
+            }
+
+            if (document.getElementById('settings-button')) {
+                document.getElementById('settings-button').addEventListener('click', () => {
+                    playSound('click');
+                    showScreen('settings-screen');
+                });
+            }
+
+            if (elements.soundToggle) {
+                elements.soundToggle.addEventListener('change', () => {
+                    userSettings.sound = elements.soundToggle.checked;
+                    saveSettings();
+                    playSound('click'); 
+                });
+            }
+            if (elements.languageSelector) {
+                elements.languageSelector.addEventListener('change', (e) => {
+                    userSettings.language = e.target.value;
+                    currentLanguage = e.target.value;
+                    saveSettings();
+                    translateUI();
+                    updateLevelSelectionUI(); 
+                    playSound('click');
+                });
+            }
+
+            document.querySelectorAll('.back-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    playSound('click');
+                    const target = e.currentTarget.dataset.target;
+                    if (target) showScreen(target);
+                });
+            });
+
+            if (elements.undoButton) elements.undoButton.addEventListener('click', undoMove);
+            if (elements.hintButton) elements.hintButton.addEventListener('click', handleHint); 
+            
+            if (elements.gameMenuButton) {
+                elements.gameMenuButton.addEventListener('click', () => {
+                    playSound('click');
+                    showModal(elements.gameMenuModal);
+                });
+            }
+
+            if (document.getElementById('resume-button')) {
+                document.getElementById('resume-button').addEventListener('click', () => {
+                    playSound('click');
+                    hideModal(elements.gameMenuModal);
+                });
+            }
+            if (document.getElementById('return-to-levels-button')) {
+                document.getElementById('return-to-levels-button').addEventListener('click', () => {
+                    playSound('click');
+                    hideModal(elements.gameMenuModal);
+                    showScreen('level-selection');
+                    updateLevelSelectionUI();
+                });
+            }
+
+            if (elements.nextLevelButton) {
+                elements.nextLevelButton.addEventListener('click', () => {
+                    playSound('click');
+                    hideModal(elements.gameResultModal);
+                    const nextLevelId = gameState.currentLevelId + 1;
+                    if (LEVELS.find(l => l.id === nextLevelId)) {
+                        startLevel(nextLevelId);
+                    } else {
+                        showScreen('level-selection');
+                    }
+                });
+            }
+
+            if (elements.retryButton) {
+                elements.retryButton.addEventListener('click', () => {
+                    playSound('click');
+                    startLevel(gameState.currentLevelId);
+                });
+            }
+        }
+
+        // --- Başlangıç ---
+        window.onload = function() {
+            initializeElements(); // KRİTİK: Tüm elementleri DOM yüklendikten sonra al
+            loadSettings();
+            loadProgress(); 
+            setupEventListeners();
+            applySettingsToUI();
+            translateUI();
+            updateLevelSelectionUI();
+            showScreen('main-menu');
+        };
+    </script>
+</body>
+</html>
